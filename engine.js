@@ -1093,6 +1093,19 @@ function strengthSlotRole(line){
     || Object.keys(STRENGTH_EXERCISES).find(k=>STRENGTH_EXERCISES[k].variants.some(v=>v.name===name));
   return PRIMARY_LOWER_POOL.includes(slot) ? 'main' : UNILATERAL_POOL.includes(slot) ? 'single' : null;
 }
+// Minutes a session takes, from its own lines: each set's work (about 4 s a rep, the hold, or
+// a walk; twice for one side at a time) plus 30 s to set up, and the rest between sets. Matches
+// the plan's own session times to within about 10% (defect 199).
+function strengthMinutes(lines){
+  const sec = (lines||[]).reduce((t,l)=>{
+    const m = String(l).match(SWAP_LINE_RE); if(!m) return t;
+    const sets = Number(m[1]), a = m[2], two = /\/(leg|arm)$/.test(a) || / (each side|each hand|each way)$/.test(m[3]);
+    let w = /^\d+s/.test(a) ? parseInt(a,10) : /m$/.test(a) ? 40 : (parseInt(a,10)||10)*4;
+    if(two) w *= 2;
+    return t + sets*(w+30) + (sets-1)*restSecFromStr(m[6]);
+  }, 0);
+  return Math.round(sec/60);
+}
 // A session built on request (defect 184): focus 'lower' | 'upper' | 'full', length 15 | 25 |
 // 40 minutes, intensity 'light' | 'maintain' | 'full'. Built from the same pieces as the plan's
 // own sessions; returns {lines, tier, timeMin, howTo}.
@@ -1115,21 +1128,32 @@ function buildCustomStrength(choice, variant, avail, avoid){
     tier = intensity==='light' ? 'light' : intensity==='maintain' ? 'maintain' : 'heavy';
     timeMin = length<=15 ? 15 : full ? STRENGTH_TIME_MIN.upperFull : STRENGTH_TIME_MIN.upper;
   } else {
-    // full body: the main leg lift and the single-leg one with a pull, a push and core
-    const lo = buildLowerStrengthWorkout(lowerTier==='express' ? 'short' : lowerTier, variant, 1, avail, avoid);
-    let up = buildUpperStrengthWorkout(variant, avail, false, avoid);
+    // Full body (defect 199: 40 minutes was not enough for both halves): exercises are added in
+    // order of importance until the session fills the chosen length (up to 60 minutes): the main
+    // leg lift, a pull, a push, the single-leg lift, a hinge or swing, a second pull and push in
+    // the other plane, calves, core, a carry, then jumps (placed first when they make it in).
+    const loTier = intensity==='light' ? 'light' : intensity==='maintain' ? 'maintain' : 'heavy';
+    const lo = buildLowerStrengthWorkout(loTier, variant, 1, avail, avoid);
+    let up = buildUpperStrengthWorkout(variant, avail, true, avoid);
     if(intensity==='light') up = up.map(lighten);
     const nameOf = l => String(l).split(' (')[0];
     const isPlyo = l => /Pogo hops|Box jumps|Squat jumps|Hurdle hops/.test(nameOf(l)), isCalf = l => /calf/i.test(nameOf(l));
-    // the shorter session pairs the single-leg lift with calf raises; on its own it rests normally
+    const isCore = l => /Plank|Dead bug|Bird dog|Side plank|side steps|leg raises|Glute bridge/i.test(nameOf(l));
     const unpair = l => l.replace(/; go straight to the calf raises, then rest/, '').replace(/ Rest 30s between sets\.$/, ' Rest 75s between sets.');
-    const loMain = lo.filter(l=>!isPlyo(l) && !isCalf(l)).map(unpair);
-    const primary = loMain[0], uni = loMain[1], core = up[2], carry = up[3], calf = lo.find(isCalf);
-    lines = length<=15 ? [primary, up[0], up[1]]
-      : length<=25 ? [primary, up[0], up[1], uni, core]
-      : [primary, up[0], up[1], uni, calf, core, carry];
-    lines = lines.filter(Boolean);
-    tier = lowerTier==='express' ? 'short' : lowerTier; timeMin = length;
+    const loMain = lo.filter(l=>!isPlyo(l) && !isCalf(l) && !isCore(l) && !/carry/i.test(nameOf(l))).map(unpair);
+    const upLifts = up.filter(l=>!isCore(l) && !/carry/i.test(l)), upCore = up.filter(l=>isCore(l)), carry = up.find(l=>/carry/i.test(l));
+    // the lighter leg sessions have no hinge or hip work: take them from the full session, on 2 sets
+    const heavyLo = loTier==='heavy' ? lo : buildLowerStrengthWorkout('heavy', variant, 1, avail, avoid).map(l=>l.replace(/^\d+×/, '2×'));
+    if(!loMain[2] && loTier!=='light'){ const post = heavyLo.find(l=>/swing|Romanian|Hamstring curl|bridge|Back extension/i.test(nameOf(l)) && !loMain.includes(l)); if(post) loMain[2] = post; }
+    const hip = heavyLo.find(l=>/side steps|Side-lying|Side plank|Clamshells/i.test(nameOf(l)));
+    const seenN = new Set();
+    const order = [loMain[0], upLifts[0], upLifts[1], loMain[1], loMain[2], upLifts[2], upLifts[3], lo.find(isCalf), upCore[0], carry, hip, lo.find(isPlyo)]
+      .filter(Boolean).filter(l=>{ const n = String(l).match(SWAP_LINE_RE); const k = n ? swapBaseName(n[3]) : l; if(seenN.has(k)) return false; seenN.add(k); return true; });
+    const picked = [];
+    for(const l of order){ const next = [...picked, l]; if(picked.length < 3 || strengthMinutes(next) <= length + 2) picked.push(l); }
+    const plyo = picked.find(isPlyo);
+    lines = plyo ? [plyo, ...picked.filter(l=>l!==plyo)] : picked;
+    tier = loTier; timeMin = Math.max(10, Math.round(strengthMinutes(lines)/5)*5);
   }
   const seen = new Set(), howTo = [];
   _used.forEach(ex=>{ if(ex.how && !seen.has(ex.name) && lines.some(l=>l.includes(' '+ex.name))){ seen.add(ex.name); howTo.push({name:ex.name, how:ex.how}); } });
@@ -2633,7 +2657,7 @@ return {
   QUALITY_TYPES, WARMUP_ELIGIBLE_TYPES, STRIDES_ELIGIBLE_TYPES, STRIDES_REPS, STRIDES_EXTRA_KM, HILL_STRIDES_EXTRA_KM, QUALITY_WARMUP_KM, QUALITY_COOLDOWN_KM,
   TYPE_LABELS, isLegDemandingDay, isKeySessionDay, structuredEffort, buildWorkoutMeta,
   STRENGTH_EXERCISES, OPTIONAL_EXTRAS, strengthSwapOptions, SWAP_FAMILIES, EQUIPMENT, DEFAULT_EQUIPMENT, equipmentSet, resolveExercise, STRENGTH_TIME_MIN, lowerStrengthTierForPhase, buildLowerStrengthWorkout, buildUpperStrengthWorkout,
-  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES,
+  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes,
   qualityDowsFor, deriveScheduleFromLongDow, evenlySpacedPositions, scheduleWarnings,
   raceClass, taperDaysFor, taperVolumeFactor, taperLongFactor, targetPeakWeeklyKm, peakLongTargetKm, longFracCap, longTimeCapMin,
   qualityMinutes, floorMinutesFor, sizeQuality, buildWeekDays, generatePlan,

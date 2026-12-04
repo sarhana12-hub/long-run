@@ -2927,17 +2927,25 @@ function gymSettingsListHtml(){
 // and refreshes leave it alone. The plan's advice shows as a note, never a block.
 const BUILDER_FOCUS = [['lower','Lower body'],['upper','Upper & core'],['full','Full body']];
 const BUILDER_LENGTH = [[15,'15 min'],[25,'25 min'],[40,'40 min']];
+// full body takes both halves: longer choices, none too short to hold three main lifts (defect 199)
+const BUILDER_LENGTH_FULL = [[25,'25 min'],[40,'40 min'],[50,'50 min'],[60,'60 min']];
+const BUILDER_PLAN = [['fit','Fit around my plan'],['free','Ignore my plan']];
+// the length the builder uses: full body 25-60, the others 15-40
+function builderLength(b){ const opts = (b.focus==='full' ? BUILDER_LENGTH_FULL : BUILDER_LENGTH).map(x=>x[0]); return opts.includes(b.length) ? b.length : opts.reduce((a,v)=>Math.abs(v-b.length)<Math.abs(a-b.length) ? v : a, opts[0]); }
 const BUILDER_INTENSITY = [['light','Light'],['maintain','Maintain'],['full','Full']];
+// "Ignore my plan" (defect 199): for when the runner is not following the plan. No neighbouring
+// sessions to avoid, no plan warnings, and its own mix of exercises (a seed, reshuffled on request).
 function builderPreview(day, weekIndex, b){
-  const next = plannedWorkoutForDate(fmtDate(addDays(parseDate(day.date), 1)));
-  const prev = plannedWorkoutForDate(fmtDate(addDays(parseDate(day.date), -1)));
+  const free = b.plan==='free';
+  const next = free ? null : plannedWorkoutForDate(fmtDate(addDays(parseDate(day.date), 1)));
+  const prev = free ? null : plannedWorkoutForDate(fmtDate(addDays(parseDate(day.date), -1)));
   const names = d => (d && d.day && d.day.strengthExercises || []).map(l=>{ const p = parseStrengthLine(l); return p ? p.name : null; }).filter(Boolean);
   const avoid = new Set([...names(prev), ...names(next)]);
-  return buildCustomStrength(b, weekIndex*7 + day.dow, equipmentSet(state.setup && state.setup.equipment), avoid);
+  return buildCustomStrength({...b, length: builderLength(b)}, free ? (b.seed||0) : weekIndex*7 + day.dow, equipmentSet(state.setup && state.setup.equipment), avoid);
 }
 function builderNotes(day, b){
   const legs = b.focus!=='upper' && b.intensity!=='light', out = [];
-  if(!legs) return out;
+  if(!legs || b.plan==='free') return out;
   const next = plannedWorkoutForDate(fmtDate(addDays(parseDate(day.date), 1)));
   if(next && next.day && isKeySessionDay(next.day)) out.push(`Heavy legs the day before your ${next.day.label.toLowerCase()} will blunt it: the plan keeps leg work off the day before key runs.`);
   if(day.daysToRace!=null && day.daysToRace>=0 && day.daysToRace<=10) out.push(`Your race is ${day.daysToRace===0 ? 'today' : `in ${day.daysToRace} day${day.daysToRace===1?'':'s'}`}: heavy leg work this close can still be in your legs on race day.`);
@@ -3031,14 +3039,17 @@ function strengthBuilderHtml(day, weekIndex){
   }
   const chips = (k, opts) => `<div class="chip-select" style="margin:0 0 10px;">${opts.map(([v,l])=>`<button class="chip ${String(b[k])===String(v)?'active':''}" data-act="builder-set" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const r = builderPreview(day, weekIndex, b);
-  const fixedLength = b.focus==='lower' && b.intensity!=='full';
+  const fixedLength = (b.focus==='lower' && b.intensity!=='full') || (b.focus==='full' && b.intensity==='light');
+  const free = b.plan==='free';
   const notes = builderNotes(day, b);
   return `<div class="card sx-builder">
     <div class="sx-swap-head"><span class="lbl" style="font-weight:700; font-size:14.5px;">Build a strength session</span><button class="btn btn-sm btn-ghost" data-act="builder-cancel">Cancel</button></div>
+    ${chips('plan', BUILDER_PLAN)}
+    ${free ? `<div class="hint" style="margin:-4px 0 10px;">Built on its own: it does not look at the days around it or the plan's advice.</div>` : ''}
     <div class="field-label">Focus</div>${chips('focus', BUILDER_FOCUS)}
     <div class="field-label">Intensity</div>${chips('intensity', BUILDER_INTENSITY)}
-    ${fixedLength ? '' : `<div class="field-label">Length</div>${chips('length', BUILDER_LENGTH)}`}
-    <div class="sx-builder-sum"><b>About ${r.timeMin} min</b>${fixedLength ? ` · a ${b.intensity} leg session has a set length` : ''}</div>
+    ${fixedLength ? '' : `<div class="field-label">Length</div>${(()=>{ const bl = {...b, length: builderLength(b)}; return `<div class="chip-select" style="margin:0 0 10px;">${(b.focus==='full' ? BUILDER_LENGTH_FULL : BUILDER_LENGTH).map(([v,l])=>`<button class="chip ${bl.length===v?'active':''}" data-act="builder-set" data-k="length" data-v="${v}">${l}</button>`).join('')}</div>`; })()}`}
+    <div class="sx-builder-sum"><b>About ${r.timeMin} min</b>${fixedLength ? ` · a ${b.intensity} ${b.focus==='full' ? 'full-body' : 'leg'} session has a set length` : ''}${free ? ` <button class="btn btn-sm btn-ghost" data-act="builder-shuffle" style="padding:2px 6px;">Different exercises</button>` : ''}</div>
     <div class="sx-builder-list">${r.lines.map(l=>{ const p = parseStrengthLine(l); return p ? `<div><span>${esc(p.name)}</span><span class="mono">${p.sets} × ${esc(p.amount)}</span></div>` : ''; }).join('')}</div>
     ${notes.map(n=>`<div class="hint" style="color:var(--z-tempo); margin:8px 0 0;">${esc(n)}</div>`).join('')}
     <button class="btn btn-primary btn-block" data-act="builder-apply" data-date="${day.date}" style="margin-top:12px;">${day.strength && !day.strengthCustom ? "Use this instead of the plan’s session" : day.strength ? 'Use this session' : 'Add to this day'}</button>
@@ -3052,7 +3063,7 @@ function applyBuiltSession(date){
   if(!day.strengthCustom){ day.strengthPlanned = {}; keep.forEach(k=>{ day.strengthPlanned[k] = day[k]; }); }
   Object.assign(day, {strength:true, strengthFocus: b.focus==='upper' ? 'upper' : 'lower', strengthFocusPinned:true, strengthExercises: r.lines, strengthTier: r.tier, strengthTimeMin: r.timeMin, strengthHowTo: r.howTo, strengthLoadNote: r.loadNote,
     strengthOptional: undefined, strengthLong:false, strengthLongable:false, strengthShort:false, strengthShortable:false, strengthExpress:false, strengthAfterRun: b.focus!=='upper' && day.km>0 && isLegDemandingDay(day),
-    strengthCustom: {focus:b.focus, length:b.length, intensity:b.intensity}, userEdited:true});
+    strengthCustom: {focus:b.focus, length:builderLength(b), intensity:b.intensity, plan:b.plan||'fit', seed:b.seed||0}, userEdited:true});
   if(day.type==='rest') Object.assign(day, buildWorkoutMeta(day, state.plan.raceDistanceKm));
   clearStrengthMarks(date);
   Store.setPlan(state.plan);
@@ -6024,7 +6035,7 @@ function onClick(e){
     const back = state.modal && state.modal.type==='day-detail' ? state.modal : null;
     state.modal = {type:'strength', date, back};
     const d = found.day, c = d.strengthCustom;
-    state.builder = el.dataset.build ? (c ? {date, ...c} : {date, focus:'lower', length:40, intensity:'full'}) : null;
+    state.builder = el.dataset.build ? (c ? {date, plan:'fit', ...c} : {date, focus:'lower', length:40, intensity:'full', plan:'fit'}) : null;
     render(); const s2 = document.querySelector('.sheet'); if(s2) s2.scrollTop = 0; return;
   }
   if(act && act.startsWith('builder-')){
@@ -6032,10 +6043,11 @@ function onClick(e){
     if(act==='builder-open' || act==='builder-open-today'){
       const date = el.dataset.date || fmtDate(todayDate()); const found = plannedWorkoutForDate(date);
       const d = found && found.day, c = d && d.strengthCustom;
-      state.builder = c ? {date, ...c} : {date, focus: d && d.strength && d.strengthFocus==='upper' ? 'upper' : 'lower', length:40, intensity:'full'};
+      state.builder = c ? {date, plan:'fit', ...c} : {date, focus: d && d.strength && d.strengthFocus==='upper' ? 'upper' : 'lower', length:40, intensity:'full', plan:'fit'};
       if(act==='builder-open-today' && found){ state.modal = {type:'strength', date, back:null}; }
     }
-    else if(act==='builder-set' && state.builder){ const k = el.dataset.k; state.builder[k] = k==='length' ? Number(el.dataset.v) : el.dataset.v; }
+    else if(act==='builder-set' && state.builder){ const k = el.dataset.k; state.builder[k] = k==='length' ? Number(el.dataset.v) : el.dataset.v; if(k==='plan' && el.dataset.v==='free' && !state.builder.seed) state.builder.seed = 1 + Math.floor(Math.random()*997); }
+    else if(act==='builder-shuffle' && state.builder){ state.builder.seed = 1 + Math.floor(Math.random()*997); }
     else if(act==='builder-cancel'){ state.builder = null; }
     else if(act==='builder-apply'){ applyBuiltSession(el.dataset.date); state.builder = null; showToast('Strength session added'); }
     else if(act==='builder-restore'){ restorePlannedSession(el.dataset.date); state.builder = null; }
