@@ -334,6 +334,16 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
     if(intensity==='light' && wu.steps.some(s=>/^Ramp up/.test(s.k))) bad.push(tag+': ramp-up sets on a light session');
     wu.steps.filter(s=>/^Ramp up: /.test(s.k)).forEach(s=>{ const nm = s.k.slice(9); const l = r.lines.find(x=>(x.match(RE)||[])[3]===nm); if(!l || /bodyweight/i.test((l.match(RE)||[])[4])) bad.push(tag+': ramp-up on a bodyweight or missing lift: '+nm); });
   }
+  // 199 full body fills the chosen length up to 60 min, and the time shown is what the lines add up to
+  for(const L of [25,40,50,60]) for(const intensity of ['maintain','full']){
+    const r = g.buildCustomStrength({focus:'full', length:L, intensity}, 4, g.equipmentSet(), new Set());
+    const m = g.strengthMinutes(r.lines);
+    if(m > L+5 || (L>=40 && m < L-10)) bad.push(`full body ${intensity} ${L} min: lines add up to ${m} min`);
+    if(Math.abs(r.timeMin - m) > 5) bad.push(`full body ${intensity} ${L}: shows ${r.timeMin} min for ${m}`);
+  }
+  const f60 = g.buildCustomStrength({focus:'full', length:60, intensity:'full'}, 4, g.equipmentSet(), new Set()).lines.length;
+  const f40 = g.buildCustomStrength({focus:'full', length:40, intensity:'full'}, 4, g.equipmentSet(), new Set()).lines.length;
+  if(!(f60 > f40)) bad.push(`a 60 min full body session is no longer than the 40 min one (${f60} vs ${f40} exercises)`);
   console.log(`\n=== built sessions and their warm-ups (${n}) ===`); if(bad.length){ failures++; [...new Set(bad)].slice(0,10).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
 // 196 any exercise can be swapped in or added: every picker entry gives a readable line with
