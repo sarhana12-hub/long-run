@@ -2985,7 +2985,8 @@ function renderStrengthPage(){
   const isStrengthDone = state.strengthDone.includes(day.date);
   const strengthFocusNote = strengthFocusNoteFor(day);
   const focus = day.strengthCustom ? day.strengthCustom.focus : day.strengthFocus==='upper' ? 'upper' : 'lower';
-  const wu = has ? strengthWarmup(day.strengthExercises, focus, day.strengthTier, day.km>0, equipmentSet(state.setup && state.setup.equipment)) : null;
+  const wu = has ? strengthWarmup(strengthLinesFor(day), focus, // the session as it stands, swaps included (defect 200)
+    day.strengthTier, day.km>0, equipmentSet(state.setup && state.setup.equipment)) : null;
   const body = has ? `<div id="strength-details">
       <div class="sx-page-sub">${day.strengthTimeMin ? `About ${day.strengthTimeMin} min${wu ? ` after the ${wu.minutes} min warm-up` : ''}` : ''}${day.km>0 ? (day.strengthAfterRun ? ' · after the run, not before it' : ' · after the run') : ''}${isStrengthDone ? ' · done' : ''}</div>
 

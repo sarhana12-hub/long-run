@@ -190,6 +190,10 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   if(!ho.includes('Cable kickback')) bad.push('cable kickback not offered for a side plank');
   if(!g.strengthSwapOptions(le, [le], g.equipmentSet(), g.extraSwapFamily(le)).some(o=>o.name==='Cable kickback')) bad.push('cable kickback not offered for the leg extension');
   if(!g.strengthSwapOptions(spl, [spl], g.equipmentSet(['miniBand'])).some(o=>o.name==='Banded kickback')) bad.push('banded kickback not offered without a cable');
+  // 200 front squat: offered for a back squat as a loaded two-leg lift, and in the picker, never planned
+  const fs = g.strengthSwapOptions(sq, [sq]).find(o=>o.name==='Front squat');
+  if(!fs || fs.singleLeg || !/^4×5 Front squat/.test(fs.line)) bad.push('front squat not offered for a back squat as 4×5: '+(fs && fs.line));
+  if(!g.exerciseMenu(g.equipmentSet(), new Set()).some(c=>c.items.some(i=>i.name==='Front squat'))) bad.push('front squat not in the exercise picker');
   console.log(`\n=== one-day exercise swaps (${checked} alternatives) ===`); if(bad.length){ failures++; [...new Set(bad)].slice(0,10).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
 // 172 variety: the owner's layout (one lower day, an upper day the day after, a second

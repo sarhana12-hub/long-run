@@ -115,6 +115,15 @@ const LUNGE_BOTTOM = {x:130, y:146, torso:4, legs:[{thigh:92, shin:0}, {thigh:-4
 /* ---------------- the library ----------------
    name -> {summary, setup, move, cues, mistake, link, art (side), art2 (second angle)} */
 const EXERCISE_LIBRARY = {
+  'Front squat': {
+    summary: 'A squat with the bar on the front of the shoulders. The torso stays upright, so it works the quads harder and loads the lower back less than a back squat.',
+    setup: ['Bar on the front of the shoulders, against the throat, fingertips under it just outside the shoulders and elbows pointing forward and high.', "Wrists won't bend that far? Cross the arms and hold the bar with the hands on the opposite shoulders, elbows still high.", 'Feet about shoulder-width, toes turned out a little.'],
+    move: ['Sit straight down between the knees, chest tall, until the thighs are about level with the floor.', 'Drive up through the whole foot, leading with the elbows so the bar stays on the shoulders.'],
+    cues: ['Elbows up the whole time; if they drop, the bar rolls forward.', 'The bar sits on the shoulders, not in the hands; the fingers only steady it.', 'Start lighter than your back squat, around 80-85% of it, and build.'],
+    mistake: 'Letting the elbows drop and the upper back round, so the bar pulls you forward onto the toes.',
+    link: null,
+    art: {start:{...STAND, x:70, arms:[{upper:90, fore:-80}]}, finish:{...SQUAT_BOTTOM, torso:12, arms:[{upper:95, fore:-75}]}, scene:['floor', {arrow:[200,88,200,150]}]},
+  },
   'Back squat': {
     summary: 'The main lower-body strength lift: bar on the upper back, sit down and stand up.',
     setup: ['Bar across the upper back (on the muscle, not the neck), hands just outside the shoulders.', 'Feet about shoulder-width, toes turned out a little, whole foot on the floor.'],
