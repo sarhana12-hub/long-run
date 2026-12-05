@@ -465,6 +465,11 @@ const STRENGTH_EXERCISES = {
   spanishSquat: {unit:'reps', how:'A heavy loop band anchored low to something solid and behind both knees; lean back into it and sit down with the shins staying vertical, then stand up.', variants:[
     {needs:['longBand'], name:'Spanish squat', equip:'heavy band behind the knees', swapAmount:12, swapCue:'shins vertical, sit back into the band, slow and controlled'},
   ]},
+  // Bar on the front of the shoulders: an upright squat, more quad and less lower-back load than
+  // the back squat (defect 200). A swap and a pick; the plan never chooses it on its own.
+  frontSquat: {unit:'reps', how:'Bar resting on the front of the shoulders, elbows high; squat down between the knees with the chest tall until the thighs are about level, then stand.', variants:[
+    {needs:['barbell'], name:'Front squat', equip:'barbell in the front rack'},
+  ]},
   legPress: {unit:'reps', how:'Feet shoulder-width on the plate, lower until the knees are near a right angle without the lower back peeling off the pad, then press back without locking the knees out.', variants:[
     {needs:['legPress'], name:'Leg press', equip:'machine'},
     // never the default (the two-leg press always comes first); offered as a swap (defect 176)
@@ -858,7 +863,7 @@ function buildLowerOptional(avail){
 // other; a swap keeps the sets, rest and effort, and only changes the amount where the new
 // exercise counts differently (per leg, a hold, a carry, or bodyweight needing more reps).
 const SWAP_FAMILIES = [
-  ['backSquat','legPress','gobletSquat','bulgarianSplitSquat','stepUps','walkingLunges','stepDown','spanishSquat','wallSit'],
+  ['backSquat','frontSquat','legPress','gobletSquat','bulgarianSplitSquat','stepUps','walkingLunges','stepDown','spanishSquat','wallSit'],
   ['romanianDeadlift','hipThrust','singleLegRDL','kettlebellSwing','hamstringCurl'],
   ['calfRaiseStraight','calfRaiseBent'],
   ['pogoHops','boxJumps'],
@@ -1203,7 +1208,7 @@ function strengthWarmup(lines, focus, tier, afterRun, avail){
 // adding an exercise to a session. Each lists the best version the runner's equipment allows.
 const EXERCISE_CATEGORIES = [
   {id:'glutes', label:'Glutes & hips', slots:['hipThrust','gluteBridge','cableKickback','kettlebellSwing','clamshell','sidePlankAbduction','hipHike','standingAbduction','bandWalk']},
-  {id:'quads', label:'Quads & single-leg', slots:['backSquat','legPress','gobletSquat','bulgarianSplitSquat','stepUps','walkingLunges','stepDown','spanishSquat','wallSit','legExtension']},
+  {id:'quads', label:'Quads & single-leg', slots:['backSquat','frontSquat','legPress','gobletSquat','bulgarianSplitSquat','stepUps','walkingLunges','stepDown','spanishSquat','wallSit','legExtension']},
   {id:'hams', label:'Hamstrings', slots:['romanianDeadlift','singleLegRDL','hamstringCurl']},
   {id:'calves', label:'Calves', slots:['calfRaiseStraight','calfRaiseBent']},
   {id:'jumps', label:'Jumps', slots:['pogoHops','boxJumps']},
