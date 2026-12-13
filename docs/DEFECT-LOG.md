@@ -467,6 +467,8 @@ The read-through is now a standing pre-push step: `npm run readthrough` regenera
 - Save: becomes the day's session ("Your workout"), with warm-up, weights, history, ticks and completion; the plan's session is kept to restore, and the draft survives leaving the page.
 Tests cover search, every catalogue entry's line, and the review for lower, upper and full-body workouts. Checked in the browser, light and dark.
 
+202. **Build your own workout: suggested exercise order and moving exercises** (owner: "The app should also suggest the proper order for the exercises once the workout is created"). What is done first is done freshest, so the suggested order puts jumps first, then heavy two-leg lifts, single-leg lifts, the other main lifts (lower and upper alternating in a full-body workout, so one half rests), smaller and isolation work (hip, calves, arms, curls and extensions), and core last, since a tired trunk makes heavy lifts less stable. Order within each group is kept. *Feature:* "Put in suggested order" appears with a one-line explanation whenever the list is out of that order, and "In a good order" when it matches. Each exercise has up and down buttons and a number, so the runner can override (say, hip work earlier). The saved session keeps the chosen order. Tests cover lower and full-body ordering and the kept order within a group; checked in the browser.
+
 ## Rules now checked on every random plan
 
 Text: no placeholders or "undefined", every quality session shows its own pace and the easy
