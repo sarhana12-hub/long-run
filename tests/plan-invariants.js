@@ -390,6 +390,13 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   if(upper.focus!=='upper' || !upper.missing.some(m=>m.role==='pull') || !upper.notes.length) bad.push('upper review should ask for a pull and note push>pull');
   const full = g.workoutReview([pick('Back squat'), pick('Romanian deadlift'), pick('Pull-ups'), pick('Dumbbell bench press'), pick('Plank'), pick('Bulgarian split squat')], null, av);
   if(full.focus!=='full' || full.missing.length) bad.push('a rounded full-body workout still shows gaps: '+full.missing.map(m=>m.role).join(','));
+  // 202 suggested order: jumps, heavy two-leg, single-leg, other main lifts (alternating in full body), smaller work, core last
+  const ord = items => g.suggestedOrder(items.map(pick)).map(i=>items[i]);
+  const o1 = ord(['Plank','Clamshells','Bulgarian split squat','Back squat','Pogo hops','Standing single-leg calf raise']);
+  if(o1.join('|')!==['Pogo hops','Back squat','Bulgarian split squat','Clamshells','Standing single-leg calf raise','Plank'].join('|')) bad.push('lower order: '+o1.join(' > '));
+  const o2 = ord(['Dead bug','Dumbbell bench press','Back squat','Pull-ups','Walking lunges']);
+  if(o2.join('|')!==['Back squat','Dumbbell bench press','Walking lunges','Pull-ups','Dead bug'].join('|')) bad.push('full-body order does not alternate: '+o2.join(' > '));
+  if(ord(['Push-ups','Single-arm dumbbell row']).join('|')!=='Push-ups|Single-arm dumbbell row') bad.push('order within a group is not kept');
   // 203 running-specific jumps: in the jumps category and search, swappable, and the plan rotates single-leg pogos and skater hops in
   for(const nm of ['Single-leg pogo hops','Skater hops','Bounding','Broad jumps','A-skips']) if(!find('jumps').includes(nm)) bad.push(nm+' not found under jumps');
   if(!g.searchExercises('rope', g.equipmentSet([...g.DEFAULT_EQUIPMENT,'jumpRope']), 5).some(e=>e.name==='Jump rope')) bad.push('jump rope not found with a rope');

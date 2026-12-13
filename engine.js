@@ -1329,6 +1329,31 @@ function workoutReview(items, focus, avail){
   if((roleCount.push||0) > (roleCount.pull||0)+1) notes.push('More pressing than pulling: runners usually want at least as much pulling, for posture.');
   return {focus, detected, covered: needs.filter(r=>roleCount[r]), missing, doubled, notes};
 }
+// The order to do a workout in (defect 202). What comes first is done freshest, so: jumps, then
+// heavy two-leg lifts, single-leg lifts, the other main lifts (in a full-body workout lower and
+// upper alternate, so one half rests while the other works), smaller and isolation work, and
+// core last, since a tired trunk makes heavy lifts less stable. Stable within each group.
+const ISOLATION_SLOTS = new Set(['hamstringCurl','legExtension','cableKickback','wallSit','spanishSquat','gluteBridge','curls','triceps','lateralRaise','straightArmPulldown']);
+function orderGroup(it){
+  const roles = EXERCISE_ROLES[it.slot] || [];
+  const body = /bodyweight/i.test(it.equip||'');
+  if(roles[0]==='plyo') return 1;
+  if(roles[0]==='core') return 6;
+  if(ISOLATION_SLOTS.has(it.slot) || ['hip','calf','arms'].includes(roles[0])) return 5;
+  if(roles.includes('single')) return 3;
+  if(roles[0]==='quad' || roles[0]==='hinge') return body ? 3 : 2;
+  return 4; // pulls and presses
+}
+function suggestedOrder(items){
+  const idx = items.map((it,i)=>({it, i, g: orderGroup(it)}));
+  const by = g => idx.filter(x=>x.g===g);
+  const lowerMain = [...by(2), ...by(3)], upperMain = by(4);
+  let middle = [];
+  if(lowerMain.length && upperMain.length){ // full body: alternate, lower first
+    for(let k=0; k<Math.max(lowerMain.length, upperMain.length); k++){ if(lowerMain[k]) middle.push(lowerMain[k]); if(upperMain[k]) middle.push(upperMain[k]); }
+  } else middle = [...lowerMain, ...upperMain];
+  return [...by(1), ...middle, ...by(5), ...by(6)].map(x=>x.i);
+}
 // The exercises on the last day of a week, for the next week's first session to avoid.
 function strengthNamesBefore(prevWeek){
   const last = prevWeek && prevWeek.days && prevWeek.days[prevWeek.days.length-1];
@@ -2753,7 +2778,7 @@ return {
   QUALITY_TYPES, WARMUP_ELIGIBLE_TYPES, STRIDES_ELIGIBLE_TYPES, STRIDES_REPS, STRIDES_EXTRA_KM, HILL_STRIDES_EXTRA_KM, QUALITY_WARMUP_KM, QUALITY_COOLDOWN_KM,
   TYPE_LABELS, isLegDemandingDay, isKeySessionDay, structuredEffort, buildWorkoutMeta,
   STRENGTH_EXERCISES, OPTIONAL_EXTRAS, strengthSwapOptions, SWAP_FAMILIES, EQUIPMENT, DEFAULT_EQUIPMENT, equipmentSet, resolveExercise, STRENGTH_TIME_MIN, lowerStrengthTierForPhase, buildLowerStrengthWorkout, buildUpperStrengthWorkout,
-  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes, exerciseCatalog, searchExercises, lineForVariant, workoutReview, EXERCISE_ROLES,
+  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes, exerciseCatalog, searchExercises, lineForVariant, workoutReview, EXERCISE_ROLES, suggestedOrder,
   qualityDowsFor, deriveScheduleFromLongDow, evenlySpacedPositions, scheduleWarnings,
   raceClass, taperDaysFor, taperVolumeFactor, taperLongFactor, targetPeakWeeklyKm, peakLongTargetKm, longFracCap, longTimeCapMin,
   qualityMinutes, floorMinutesFor, sizeQuality, buildWeekDays, generatePlan,
