@@ -474,6 +474,8 @@ Tests cover search, every catalogue entry's line, and the review for lower, uppe
 
 205. **The warm-up said "Your run was the general warm-up" with no run done** (owner screenshot of their own workout: "even on days when there is no run or the lift is being generated independently"). The warm-up, and the "after the run" note under the session time, went by whether the plan had a run that day. *Fix:* a run logged that day makes it "Your run was the general warm-up". A run the plan has for the day but not yet logged gives both options ("If you have just run, that was your general warm-up. If not, 5 min of easy cardio..."), and its time counts the cardio. A workout built apart from the plan (Build your own, or Ignore my plan) counts only a logged run. The build-your-own time tally follows the same rule. Tests cover the three cases; checked in the browser.
 
+206. **Check my workout did not reorder, and new exercises went to the bottom** (owner: "I don't think the check reorders the exercises again after you've added new ones"). The suggested order was only applied by its own button, and anything added afterwards, from the check's suggestions or the search, was appended. *Fix:* "Check my workout" puts the list in suggested order. From then on, an added or swapped exercise goes into its place, and the order line says "New exercises go in their place". Moving an exercise by hand turns that off, so the runner's own arrangement is kept; "Put in suggested order" turns it back on. Checked in the browser: reordered on check, a suggested hinge and a jump placed correctly, and a hand move keeping its order.
+
 ## Rules now checked on every random plan
 
 Text: no placeholders or "undefined", every quality session shows its own pace and the easy

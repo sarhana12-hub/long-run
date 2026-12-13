@@ -1,4 +1,4 @@
-const CACHE = 'peak-v114';
+const CACHE = 'peak-v115';
 const SHELL = ['./', './index.html', './engine.js', './library.js', './scan.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 // GitHub Pages serves everything with Cache-Control: max-age=600, which we
