@@ -408,6 +408,13 @@ a.link-btn{color:var(--ink-soft); font-size:13.5px; text-decoration:underline; t
 .own-row-sets label{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted);}
 .own-row-sets .input{width:64px; padding:6px 8px;}
 .own-review{padding:12px 14px; margin-top:12px;}
+.own-row-btns{display:flex; gap:2px; flex:none;}
+.own-mv{padding:4px 9px; font-weight:700;}
+.own-mv:disabled{opacity:.3;}
+.own-num{display:inline-block; min-width:18px; color:var(--muted); font-weight:600;}
+.own-order{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0 2px;}
+.own-order.ok{display:block; color:var(--done);}
+.own-order svg{width:14px; height:14px; vertical-align:-2px;}
 .own-review svg{width:14px; height:14px; vertical-align:-2px;}
 .sx-builder-row{display:flex; flex-direction:column; gap:8px; margin:0 0 14px;}
 .sx-builder{padding:12px 14px; margin-bottom:14px; background:var(--surface-2);}
@@ -3077,7 +3084,8 @@ function renderOwnWorkout(){
       sug = s2 ? s2.text : `No weight logged yet: pick one you could lift for about ${(it.amt||8)+2} reps.`;
     }
     return `<div class="own-row">
-      <div class="own-row-top"><span><span class="sx-name">${esc(it.name)}</span><span class="sx-cue">${esc(it.equip)}</span></span><button class="btn btn-sm btn-ghost" data-act="own-remove" data-i="${i}" aria-label="Remove ${esc(it.name)}">Remove</button></div>
+      <div class="own-row-top"><span><span class="sx-name"><span class="own-num">${i+1}</span>${esc(it.name)}</span><span class="sx-cue">${esc(it.equip)}</span></span>
+        <span class="own-row-btns"><button class="btn btn-sm btn-ghost own-mv" data-act="own-up" data-i="${i}" ${i===0?'disabled':''} aria-label="Move ${esc(it.name)} up">↑</button><button class="btn btn-sm btn-ghost own-mv" data-act="own-down" data-i="${i}" ${i===own.items.length-1?'disabled':''} aria-label="Move ${esc(it.name)} down">↓</button><button class="btn btn-sm btn-ghost" data-act="own-remove" data-i="${i}" aria-label="Remove ${esc(it.name)}">Remove</button></span></div>
       <div class="own-row-sets"><label>Sets <input class="input mono" type="number" min="1" max="8" inputmode="numeric" data-act="own-sets" data-i="${i}" value="${it.sets}"></label>
         <label>${hold ? 'Seconds' : /\/(leg|arm)$/.test(p.amount||'') ? 'Reps each side' : 'Reps'} <input class="input mono" type="number" min="1" max="${hold ? 180 : 50}" inputmode="numeric" data-act="own-amt" data-i="${i}" value="${it.amt}"></label></div>
       ${p.cue ? `<div class="hint" style="margin:6px 0 0;">${esc(p.cue.charAt(0).toUpperCase()+p.cue.slice(1))}.${p.rest ? ` Rest ${esc(p.rest)} between sets.` : ''}</div>` : ''}
@@ -3100,6 +3108,9 @@ function renderOwnWorkout(){
     <div class="card own-list">
       <div class="own-tally"><b>${own.items.length ? `About ${mins} min` : 'No exercises yet'}</b>${own.items.length ? ` · plus about ${wu} min warm-up · ${own.items.length} exercise${own.items.length===1?'':'s'}` : ' · search above to add some'}</div>
       ${own.items.length ? `<div class="chip-select" style="margin:8px 0 4px; flex-wrap:wrap;"><span class="hint" style="margin:0 6px 0 0; align-self:center;">Workout for</span>${[['lower','Lower body'],['upper','Upper body'],['full','Full body']].map(([v,l])=>`<button class="chip ${focus===v?'active':''}" data-act="own-focus" data-v="${v}">${l}${review.detected===v && !own.focus ? ' (auto)' : ''}</button>`).join('')}</div>` : ''}
+      ${own.items.length>1 ? (()=>{ const ord = suggestedOrder(own.items); const inOrder = ord.every((v,k)=>v===k);
+        return inOrder ? `<div class="hint own-order ok">${ICONS.check} In a good order: what needs you freshest comes first.</div>`
+          : `<div class="own-order"><button class="btn btn-sm" data-act="own-order">Put in suggested order</button><span class="hint" style="margin:0;">Jumps first, then heavy lifts, single-leg work, the other main lifts${own.items.some(it=>['pull','push'].includes((EXERCISE_ROLES[it.slot]||[])[0])) && own.items.some(it=>['quad','hinge'].includes((EXERCISE_ROLES[it.slot]||[])[0])) ? ' (upper and lower alternating)' : ''}, smaller exercises, core last.</span></div>`; })() : ''}
       ${rows}
     </div>
     ${own.items.length ? `<button class="btn btn-block" data-act="own-review" style="margin:12px 0 0;">${own.reviewed ? 'Check again' : 'Check my workout'}</button>` : ''}
@@ -6153,6 +6164,8 @@ function onClick(e){
       own.q = '';
     }
     else if(act==='own-remove'){ own.items.splice(Number(el.dataset.i), 1); }
+    else if(act==='own-up' || act==='own-down'){ const i = Number(el.dataset.i), j = act==='own-up' ? i-1 : i+1; if(j>=0 && j<own.items.length){ [own.items[i], own.items[j]] = [own.items[j], own.items[i]]; } }
+    else if(act==='own-order'){ const ord = suggestedOrder(own.items); own.items = ord.map(k=>own.items[k]); showToast('Put in suggested order'); }
     else if(act==='own-swap'){ const i = Number(el.dataset.i), base = lineForVariant(el.dataset.slot, Number(el.dataset.vi), own.items[i].sets, 0, avail); if(base){ const p = parseStrengthLine(base.line); own.items[i] = {slot: el.dataset.slot, vi: Number(el.dataset.vi), name: base.name, equip: p.equip, sets: own.items[i].sets, amt: parseInt(p.amount,10)||10}; } }
     else if(act==='own-focus'){ own.focus = own.focus===el.dataset.v ? null : el.dataset.v; }
     else if(act==='own-review'){ own.reviewed = true; }

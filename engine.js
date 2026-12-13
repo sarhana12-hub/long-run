@@ -38,7 +38,7 @@
 
 /* ============================= constants & utils ============================= */
 const KM_PER_MI = 1.609344;
-const ENGINE_VERSION = 39; // bump whenever a rule change should rebuild saved plans on next load
+const ENGINE_VERSION = 40; // bump whenever a rule change should rebuild saved plans on next load
 
 function pad2(n){ return String(n).padStart(2,'0'); }
 function uid(){ return Math.random().toString(36).slice(2,10); }
@@ -579,6 +579,25 @@ const STRENGTH_EXERCISES = {
     {needs:[], name:'Lying leg raises', equip:'bodyweight', how:'Lie on your back with hands under the hips, raise straight legs to vertical and lower slowly without letting the lower back arch.'},
   ]},
   pogoHops: {unit:'reps', how:'Small quick hops in place on the balls of the feet with the knees nearly straight and the ankles doing the work; think of bouncing a ball, not jumping high.', variants:[{needs:[], name:'Pogo hops', equip:'bodyweight'}]},
+  // Running-specific jumps (defect 203): single-leg, forward and side to side, as a stride is.
+  singleLegPogo: {unit:'reps', per:'leg', how:'Small quick hops on one foot, knee nearly straight, ankle doing the work; quiet, springy contacts.', variants:[
+    {needs:[], name:'Single-leg pogo hops', equip:'bodyweight, one foot', swapAmount:10, swapCue:'quick, springy contacts, ankle stiff'},
+  ]},
+  skaterHops: {unit:'reps', per:'side', how:'Leap sideways from one foot to land softly on the other, hold the landing a moment with the knee over the toes, then leap back.', variants:[
+    {needs:[], name:'Skater hops', equip:'bodyweight', swapAmount:6, swapCue:'stick each landing, knee over the toes'},
+  ]},
+  bounding: {unit:'reps', how:'Exaggerated running strides for distance: drive the knee up and push off hard, land on the forefoot under the hips, and spring straight into the next.', variants:[
+    {needs:[], name:'Bounding', equip:'bodyweight, 20-30 m of open space', swapAmount:10, swapCue:'powerful push-off, tall posture; walk back to recover'},
+  ]},
+  broadJump: {unit:'reps', how:'From a quarter squat, swing the arms and jump forward as far as you can, landing softly on both feet with the knees bent; reset fully between reps.', variants:[
+    {needs:[], name:'Broad jumps', equip:'bodyweight, open space', swapAmount:5, swapCue:'maximal intent, soft landing, full reset each rep'},
+  ]},
+  aSkip: {unit:'reps', per:'leg', how:'A rhythmic skip, driving one knee up to hip height with the foot under the knee, then striking down under the hips; arms swing as in running.', variants:[
+    {needs:[], name:'A-skips', equip:'bodyweight, 20 m of open space', swapAmount:10, swapCue:'quick, light contacts under the hips, tall'},
+  ]},
+  jumpRope: {unit:'hold', how:'Light, quick hops on the balls of the feet, just high enough to clear the rope; wrists turn the rope, elbows stay in.', variants:[
+    {needs:['jumpRope'], name:'Jump rope', equip:'jump rope', swapAmount:45, swapCue:'light and quick on the balls of the feet'},
+  ]},
   boxJumps: {unit:'reps', how:'From a quarter squat, swing the arms and jump to land softly on the box with both feet; step down rather than jumping down.', variants:[
     {needs:['box'], name:'Box jumps', equip:'knee-high box'},
     {needs:['hurdles'], name:'Hurdle hops', equip:'low hurdles in a row', how:'Hop over each hurdle with both feet, landing softly and springing straight into the next; keep contacts quick.'},
@@ -688,7 +707,10 @@ const PRIMARY_LOWER_POOL = ['backSquat','legPress','romanianDeadlift','hipThrust
 const UNILATERAL_POOL = ['bulgarianSplitSquat','stepUps','walkingLunges','stepUps','bulgarianSplitSquat'];
 const POSTERIOR_POOL = ['kettlebellSwing','singleLegRDL','hamstringCurl','kettlebellSwing'];
 const LOWER_CORE_POOL = ['bandWalk','sidePlank','deadBug','bandWalk','suitcaseCarry'];
-const PLYO_POOL_INTRO = ['pogoHops','boxJumps'];
+const PLYO_POOL_INTRO = ['pogoHops','singleLegPogo','boxJumps','skaterHops']; // rotates week to week (defect 203)
+// the amount each jump is done for in a session
+const plyoAmount = ex => ex.name==='Pogo hops' ? 20 : ex.name==='Single-leg pogo hops' ? 10 : ex.name==='Skater hops' ? 6 : 5;
+const PLYO_NAME_RE = /pogo hops|box jumps|squat jumps|hurdle hops|skater hops|bounding|broad jumps|a-skips|jump rope/i;
 const UPPER_PUSH_POOL = ['benchPress','pushUps','shoulderPress'];
 const UPPER_PULL_POOL = ['pullUps','singleArmRow','invertedRow'];
 const UPPER_CORE_POOL = ['plank','deadBug','hangingKneeRaise','birdDog'];
@@ -781,7 +803,7 @@ function buildLowerStrengthWorkout(tier, weekIndex, weekInBlock, avail, avoid){
     const plyoS = wb>=1 ? pickFromPool(PLYO_POOL_INTRO, weekIndex, avail, taken, avoid) : null;
     const rirS = wb===3 ? '3 reps left in the tank (easier week)' : wb===0 ? '3 reps left in the tank' : wb===1 ? '2 reps left in the tank' : '1–2 reps left in the tank';
     const out = [];
-    if(plyoS) out.push(strengthSetLine(plyoS, 2, plyoS.name==='Pogo hops' ? 20 : 5, 60, 'maximal intent, full recovery; first while fresh'));
+    if(plyoS) out.push(strengthSetLine(plyoS, 2, plyoAmount(plyoS), 60, 'maximal intent, full recovery; first while fresh'));
     out.push(primary.bodyweight ? strengthSetLine(primary, 3, 8, 60, `slow, three seconds down — ${rirS}`) : strengthSetLine(primary, 3, 5, heavyRest(primary), `heavy — ${rirS}`));
     out.push(uni.bodyweight ? strengthSetLine(uni, 2, 10, 30, 'slow and controlled; go straight to the calf raises, then rest') : strengthSetLine(uni, 2, 6, 30, 'moderate-heavy, 2 left in the tank; go straight to the calf raises, then rest'));
     out.push(strengthSetLine(calf, 2, 10, 60, 'paired with the single-leg lift; 3s down'));
@@ -793,7 +815,7 @@ function buildLowerStrengthWorkout(tier, weekIndex, weekInBlock, avail, avoid){
   const rir = wb===3 ? '3 reps left in the tank (easier week)' : wb===0 ? '3 reps left in the tank' : wb===1 ? '2 reps left in the tank' : '1–2 reps left in the tank';
   const plyo = wb>=1 ? pickFromPool(PLYO_POOL_INTRO, weekIndex, avail, taken, avoid) : null;
   const lines = [];
-  if(plyo) lines.push(strengthSetLine(plyo, wb===3 ? 2 : 3, plyo.name==='Pogo hops' ? 20 : 5, 60, 'maximal intent, full recovery — quality over quantity; do these first while fresh'));
+  if(plyo) lines.push(strengthSetLine(plyo, wb===3 ? 2 : 3, plyoAmount(plyo), 60, 'maximal intent, full recovery — quality over quantity; do these first while fresh'));
   lines.push(primary.bodyweight ? strengthSetLine(primary, sets, 8, 60, `slow, three seconds down — ${rir}`) : strengthSetLine(primary, sets, 5, heavyRest(primary), `heavy — ${rir}`));
   lines.push(uni.bodyweight ? strengthSetLine(uni, 3, 10, 45, 'slow and controlled, 2 left in the tank') : strengthSetLine(uni, 3, 6, 75, 'moderate-heavy, 2 left in the tank'));
   lines.push(isSwing(post)
@@ -866,7 +888,7 @@ const SWAP_FAMILIES = [
   ['backSquat','frontSquat','legPress','gobletSquat','bulgarianSplitSquat','stepUps','walkingLunges','stepDown','spanishSquat','wallSit'],
   ['romanianDeadlift','hipThrust','singleLegRDL','kettlebellSwing','hamstringCurl'],
   ['calfRaiseStraight','calfRaiseBent'],
-  ['pogoHops','boxJumps'],
+  ['pogoHops','singleLegPogo','boxJumps','skaterHops','bounding','broadJump','aSkip','jumpRope'],
   ['benchPress','pushUps','shoulderPress'],
   ['pullUps','invertedRow','singleArmRow','straightArmPulldown'],
   // hip: the side of the hip and its rotators, for a level pelvis and a straight knee (defect 193)
@@ -1142,7 +1164,7 @@ function buildCustomStrength(choice, variant, avail, avoid){
     let up = buildUpperStrengthWorkout(variant, avail, true, avoid);
     if(intensity==='light') up = up.map(lighten);
     const nameOf = l => String(l).split(' (')[0];
-    const isPlyo = l => /Pogo hops|Box jumps|Squat jumps|Hurdle hops/.test(nameOf(l)), isCalf = l => /calf/i.test(nameOf(l));
+    const isPlyo = l => PLYO_NAME_RE.test(nameOf(l)), isCalf = l => /calf/i.test(nameOf(l));
     const isCore = l => /Plank|Dead bug|Bird dog|Side plank|side steps|leg raises|Glute bridge/i.test(nameOf(l));
     const unpair = l => l.replace(/; go straight to the calf raises, then rest/, '').replace(/ Rest 30s between sets\.$/, ' Rest 75s between sets.');
     const loMain = lo.filter(l=>!isPlyo(l) && !isCalf(l) && !isCore(l) && !/carry/i.test(nameOf(l))).map(unpair);
@@ -1185,8 +1207,8 @@ function strengthWarmup(lines, focus, tier, afterRun, avail){
   const arms = ['Arm circles, 10 each way', band ? 'Band pull-aparts, 15' : 'Shoulder blade squeezes, 15', 'Push-ups with hands on a bench, 8', 'Cat-cow, 6 slow'];
   const prep = focus==='upper' ? arms : focus==='full' ? [legs[0], legs[1], legs[2], arms[0], arms[1]] : legs;
   steps.push({k:'Movement prep', items: prep, t:'Keep it moving; save long stretches for after.'}); minutes += light ? 3 : 4;
-  const plyo = parsed.find(p=>/Pogo hops|Box jumps|Squat jumps|Hurdle hops/.test(p.name));
-  if(plyo && !light){ steps.push({k:'Before the jumps', t: plyo.name==='Pogo hops' ? 'Two easy sets of 10 small pogo hops at half effort.' : `Two or three practice ${plyo.name.toLowerCase()} at half height and effort.`}); minutes += 2; }
+  const plyo = parsed.find(p=>PLYO_NAME_RE.test(p.name));
+  if(plyo && !light){ steps.push({k:'Before the jumps', t: /Pogo hops|Jump rope/.test(plyo.name) ? 'Two easy sets of 10 small pogo hops at half effort.' : `Two or three practice ${plyo.name.toLowerCase()} at half height and effort.`}); minutes += 2; }
   if(!light){
     const loaded = p => !/bodyweight|band/i.test(p.equip) && !/Pogo|jumps|hops|Plank|Dead bug|Bird dog|Side plank|carry|Wall sit|Step-down/i.test(p.name);
     const first = parsed.find(loaded);
@@ -1211,7 +1233,7 @@ const EXERCISE_CATEGORIES = [
   {id:'quads', label:'Quads & single-leg', slots:['backSquat','frontSquat','legPress','gobletSquat','bulgarianSplitSquat','stepUps','walkingLunges','stepDown','spanishSquat','wallSit','legExtension']},
   {id:'hams', label:'Hamstrings', slots:['romanianDeadlift','singleLegRDL','hamstringCurl']},
   {id:'calves', label:'Calves', slots:['calfRaiseStraight','calfRaiseBent']},
-  {id:'jumps', label:'Jumps', slots:['pogoHops','boxJumps']},
+  {id:'jumps', label:'Jumps', slots:['pogoHops','singleLegPogo','skaterHops','bounding','broadJump','aSkip','jumpRope','boxJumps']},
   {id:'core', label:'Core', slots:['plank','deadBug','birdDog','hangingKneeRaise','sidePlank','suitcaseCarry','farmerCarry']},
   {id:'upper', label:'Upper body', slots:['pullUps','invertedRow','singleArmRow','straightArmPulldown','benchPress','pushUps','shoulderPress','curls','triceps','lateralRaise']},
 ];
@@ -1248,6 +1270,7 @@ const EXERCISE_ROLES = {
   romanianDeadlift:['hinge'], singleLegRDL:['hinge','single'], hipThrust:['hinge'], gluteBridge:['hinge'], kettlebellSwing:['hinge'], hamstringCurl:['hinge'], cableKickback:['hinge','hip'],
   bandWalk:['hip'], clamshell:['hip'], sidePlankAbduction:['hip','core'], hipHike:['hip'], standingAbduction:['hip'], sidePlank:['core','hip'],
   calfRaiseStraight:['calf'], calfRaiseBent:['calf'], pogoHops:['plyo'], boxJumps:['plyo'],
+  singleLegPogo:['plyo'], skaterHops:['plyo'], bounding:['plyo'], broadJump:['plyo'], aSkip:['plyo'], jumpRope:['plyo'],
   plank:['core'], deadBug:['core'], birdDog:['core'], hangingKneeRaise:['core'], suitcaseCarry:['core'], farmerCarry:['core'],
   pullUps:['pull'], invertedRow:['pull'], singleArmRow:['pull'], straightArmPulldown:['pull'],
   benchPress:['push'], pushUps:['push'], shoulderPress:['push'], curls:['arms'], triceps:['arms'], lateralRaise:['arms'],
@@ -1305,6 +1328,31 @@ function workoutReview(items, focus, avail){
   const notes = [];
   if((roleCount.push||0) > (roleCount.pull||0)+1) notes.push('More pressing than pulling: runners usually want at least as much pulling, for posture.');
   return {focus, detected, covered: needs.filter(r=>roleCount[r]), missing, doubled, notes};
+}
+// The order to do a workout in (defect 202). What comes first is done freshest, so: jumps, then
+// heavy two-leg lifts, single-leg lifts, the other main lifts (in a full-body workout lower and
+// upper alternate, so one half rests while the other works), smaller and isolation work, and
+// core last, since a tired trunk makes heavy lifts less stable. Stable within each group.
+const ISOLATION_SLOTS = new Set(['hamstringCurl','legExtension','cableKickback','wallSit','spanishSquat','gluteBridge','curls','triceps','lateralRaise','straightArmPulldown']);
+function orderGroup(it){
+  const roles = EXERCISE_ROLES[it.slot] || [];
+  const body = /bodyweight/i.test(it.equip||'');
+  if(roles[0]==='plyo') return 1;
+  if(roles[0]==='core') return 6;
+  if(ISOLATION_SLOTS.has(it.slot) || ['hip','calf','arms'].includes(roles[0])) return 5;
+  if(roles.includes('single')) return 3;
+  if(roles[0]==='quad' || roles[0]==='hinge') return body ? 3 : 2;
+  return 4; // pulls and presses
+}
+function suggestedOrder(items){
+  const idx = items.map((it,i)=>({it, i, g: orderGroup(it)}));
+  const by = g => idx.filter(x=>x.g===g);
+  const lowerMain = [...by(2), ...by(3)], upperMain = by(4);
+  let middle = [];
+  if(lowerMain.length && upperMain.length){ // full body: alternate, lower first
+    for(let k=0; k<Math.max(lowerMain.length, upperMain.length); k++){ if(lowerMain[k]) middle.push(lowerMain[k]); if(upperMain[k]) middle.push(upperMain[k]); }
+  } else middle = [...lowerMain, ...upperMain];
+  return [...by(1), ...middle, ...by(5), ...by(6)].map(x=>x.i);
 }
 // The exercises on the last day of a week, for the next week's first session to avoid.
 function strengthNamesBefore(prevWeek){
@@ -2730,7 +2778,7 @@ return {
   QUALITY_TYPES, WARMUP_ELIGIBLE_TYPES, STRIDES_ELIGIBLE_TYPES, STRIDES_REPS, STRIDES_EXTRA_KM, HILL_STRIDES_EXTRA_KM, QUALITY_WARMUP_KM, QUALITY_COOLDOWN_KM,
   TYPE_LABELS, isLegDemandingDay, isKeySessionDay, structuredEffort, buildWorkoutMeta,
   STRENGTH_EXERCISES, OPTIONAL_EXTRAS, strengthSwapOptions, SWAP_FAMILIES, EQUIPMENT, DEFAULT_EQUIPMENT, equipmentSet, resolveExercise, STRENGTH_TIME_MIN, lowerStrengthTierForPhase, buildLowerStrengthWorkout, buildUpperStrengthWorkout,
-  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes, exerciseCatalog, searchExercises, lineForVariant, workoutReview, EXERCISE_ROLES,
+  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes, exerciseCatalog, searchExercises, lineForVariant, workoutReview, EXERCISE_ROLES, suggestedOrder,
   qualityDowsFor, deriveScheduleFromLongDow, evenlySpacedPositions, scheduleWarnings,
   raceClass, taperDaysFor, taperVolumeFactor, taperLongFactor, targetPeakWeeklyKm, peakLongTargetKm, longFracCap, longTimeCapMin,
   qualityMinutes, floorMinutesFor, sizeQuality, buildWeekDays, generatePlan,
