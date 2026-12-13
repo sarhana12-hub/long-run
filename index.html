@@ -3004,6 +3004,14 @@ function strengthSummaryCardHtml(day){
     <span class="chev">${ICONS.chevron}</span>
   </button>`;
 }
+// Whether a strength session follows a run that day (defect 205): a logged run says so; a run the
+// plan has for the day but not yet logged might have been done first; a workout built apart from
+// the plan only counts a logged run.
+function runBeforeStrength(day){
+  if(state.logs.some(l=>l.date===day.date && l.distanceKm>0)) return true;
+  const independent = day.strengthCustom && (day.strengthCustom.own || day.strengthCustom.plan==='free');
+  return !independent && day.km>0 ? 'maybe' : false;
+}
 function renderStrengthPage(){
   const m = state.modal, found = plannedWorkoutForDate(m.date);
   if(!found) return '';
@@ -3013,9 +3021,9 @@ function renderStrengthPage(){
   const strengthFocusNote = strengthFocusNoteFor(day);
   const focus = day.strengthCustom ? day.strengthCustom.focus : day.strengthFocus==='upper' ? 'upper' : 'lower';
   const wu = has ? strengthWarmup(strengthLinesFor(day), focus, // the session as it stands, swaps included (defect 200)
-    day.strengthTier, day.km>0, equipmentSet(state.setup && state.setup.equipment)) : null;
+    day.strengthTier, runBeforeStrength(day), equipmentSet(state.setup && state.setup.equipment)) : null;
   const body = has ? `<div id="strength-details">
-      <div class="sx-page-sub">${day.strengthTimeMin ? `About ${day.strengthTimeMin} min${wu ? ` after the ${wu.minutes} min warm-up` : ''}` : ''}${day.km>0 ? (day.strengthAfterRun ? ' · after the run, not before it' : ' · after the run') : ''}${isStrengthDone ? ' · done' : ''}</div>
+      <div class="sx-page-sub">${day.strengthTimeMin ? `About ${day.strengthTimeMin} min${wu ? ` after the ${wu.minutes} min warm-up` : ''}` : ''}${runBeforeStrength(day)===true || (runBeforeStrength(day)==='maybe') ? (day.strengthAfterRun ? ' · after the run, not before it' : ' · after the run') : ''}${isStrengthDone ? ' · done' : ''}</div>
 
         ${day.strengthShortable && day.date>=fmtDate(todayDate()) ? `<div class="chip-select" style="margin:0 0 12px;"><button class="chip ${day.strengthShort?'':'active'}" data-act="set-strength-length" data-date="${day.date}" data-short="0">Full · ${STRENGTH_TIME_MIN_PAGE.full} min</button><button class="chip ${day.strengthShort?'active':''}" data-act="set-strength-length" data-date="${day.date}" data-short="1">Shorter · ${STRENGTH_TIME_MIN_PAGE.short} min</button></div>` : ''}
         ${day.strengthLongable && day.date>=fmtDate(todayDate()) ? `<div class="chip-select" style="margin:0 0 12px;"><button class="chip ${day.strengthLong?'':'active'}" data-act="set-strength-length" data-date="${day.date}" data-long="0">Standard · ${STRENGTH_TIME_MIN_PAGE.upper} min</button><button class="chip ${day.strengthLong?'active':''}" data-act="set-strength-length" data-date="${day.date}" data-long="1">Full · ${STRENGTH_TIME_MIN_PAGE.upperFull} min</button></div>` : ''}
@@ -3076,7 +3084,8 @@ function renderOwnWorkout(){
   const lines = own.items.map(ownItemLine);
   const review = workoutReview(own.items, own.focus, avail);
   const focus = review.focus;
-  const dayRun = ((plannedWorkoutForDate(date)||{}).day||{}).km > 0; // straight after the day's run, the warm-up is shorter
+  // a workout built apart from the plan counts only a run actually logged that day (defect 205)
+  const dayRun = state.logs.some(l=>l.date===date && l.distanceKm>0);
   const mins = strengthMinutes(lines), wu = lines.length ? strengthWarmup(lines, focus, 'heavy', dayRun, avail).minutes : 0;
   const rows = own.items.map((it,i)=>{
     const p = parseStrengthLine(lines[i]) || {}; const hold = /^\d+s/.test(p.amount||'');
@@ -3116,7 +3125,7 @@ function renderOwnWorkout(){
       <div class="own-tally"><b>${own.items.length ? `About ${mins} min` : 'No exercises yet'}</b>${own.items.length ? ` · plus about ${wu} min warm-up · ${own.items.length} exercise${own.items.length===1?'':'s'}` : ' · search above to add some'}</div>
       ${own.items.length ? `<div class="chip-select" style="margin:8px 0 4px; flex-wrap:wrap;"><span class="hint" style="margin:0 6px 0 0; align-self:center;">Workout for</span>${[['lower','Lower body'],['upper','Upper body'],['full','Full body']].map(([v,l])=>`<button class="chip ${focus===v?'active':''}" data-act="own-focus" data-v="${v}">${l}${review.detected===v && !own.focus ? ' (auto)' : ''}</button>`).join('')}</div>` : ''}
       ${own.items.length>1 ? (()=>{ const ord = suggestedOrder(own.items); const inOrder = ord.every((v,k)=>v===k);
-        return inOrder ? `<div class="hint own-order ok">${ICONS.check} In a good order: what needs you freshest comes first.</div>`
+        return inOrder ? `<div class="hint own-order ok">${ICONS.check} In a good order: what needs you freshest comes first.${own.autoOrder && !own.manualOrder ? ' New exercises go in their place.' : ''}</div>`
           : `<div class="own-order"><button class="btn btn-sm" data-act="own-order">Put in suggested order</button><span class="hint" style="margin:0;">Jumps first, then heavy lifts, single-leg work, the other main lifts${own.items.some(it=>['pull','push'].includes((EXERCISE_ROLES[it.slot]||[])[0])) && own.items.some(it=>['quad','hinge'].includes((EXERCISE_ROLES[it.slot]||[])[0])) ? ' (upper and lower alternating)' : ''}, smaller exercises, core last.</span></div>`; })() : ''}
       ${rows}
     </div>
@@ -6171,17 +6180,20 @@ function onClick(e){
       own.q = '';
     }
     else if(act==='own-remove'){ own.items.splice(Number(el.dataset.i), 1); }
-    else if(act==='own-up' || act==='own-down'){ const i = Number(el.dataset.i), j = act==='own-up' ? i-1 : i+1; if(j>=0 && j<own.items.length){ [own.items[i], own.items[j]] = [own.items[j], own.items[i]]; } }
-    else if(act==='own-order'){ const ord = suggestedOrder(own.items); own.items = ord.map(k=>own.items[k]); showToast('Put in suggested order'); }
+    else if(act==='own-up' || act==='own-down'){ const i = Number(el.dataset.i), j = act==='own-up' ? i-1 : i+1; if(j>=0 && j<own.items.length){ [own.items[i], own.items[j]] = [own.items[j], own.items[i]]; own.manualOrder = true; } }
+    else if(act==='own-order'){ const ord = suggestedOrder(own.items); own.items = ord.map(k=>own.items[k]); own.manualOrder = false; own.autoOrder = true; showToast('Put in suggested order'); }
     else if(act==='own-swap'){ const i = Number(el.dataset.i), base = lineForVariant(el.dataset.slot, Number(el.dataset.vi), own.items[i].sets, 0, avail); if(base){ const p = parseStrengthLine(base.line); own.items[i] = {slot: el.dataset.slot, vi: Number(el.dataset.vi), name: base.name, equip: p.equip, sets: own.items[i].sets, amt: parseInt(p.amount,10)||10}; } }
     else if(act==='own-focus'){ own.focus = own.focus===el.dataset.v ? null : el.dataset.v; }
-    else if(act==='own-review'){ own.reviewed = true; }
-    else if(act==='own-clear'){ own.items = []; own.reviewed = false; own.focus = null; }
+    else if(act==='own-review'){ own.reviewed = true; own.autoOrder = true; }
+    else if(act==='own-clear'){ own.items = []; own.reviewed = false; own.focus = null; own.autoOrder = false; own.manualOrder = false; }
     else if(act==='own-save'){
       const date = own.date;
       if(saveOwnWorkout()){ state.modal = {type:'strength', date, back:null}; showToast('Workout saved'); render(); const s3 = document.querySelector('.sheet'); if(s3) s3.scrollTop = 0; }
       return;
     }
+    // Once checked or put in order, the list stays in suggested order as exercises are added or
+    // swapped, unless the runner has arranged it by hand (defect 206: new ones went to the bottom)
+    if(own.autoOrder && !own.manualOrder && ['own-add','own-swap','own-review'].includes(act)){ const ord = suggestedOrder(own.items); own.items = ord.map(k=>own.items[k]); }
     Store.setOwnDraft(state.own);
     render();
     const s2 = document.querySelector('.sheet'); if(s2) s2.scrollTop = y;

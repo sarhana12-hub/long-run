@@ -348,6 +348,13 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   const f60 = g.buildCustomStrength({focus:'full', length:60, intensity:'full'}, 4, g.equipmentSet(), new Set()).lines.length;
   const f40 = g.buildCustomStrength({focus:'full', length:40, intensity:'full'}, 4, g.equipmentSet(), new Set()).lines.length;
   if(!(f60 > f40)) bad.push(`a 60 min full body session is no longer than the 40 min one (${f60} vs ${f40} exercises)`);
+  // 205 the warm-up only says the run was the warm-up when a run is logged; a planned, unlogged run gives both options
+  const L = ['3×5 Back squat (barbell across the upper back) — heavy — 2 reps left in the tank. Rest 2–3 min between sets.'];
+  const gen = a => g.strengthWarmup(L, 'lower', 'heavy', a).steps[0].t;
+  if(!/^Your run was/.test(gen(true))) bad.push('logged run: '+gen(true));
+  if(!/^If you have just run/.test(gen('maybe')) || !/easy cardio/.test(gen('maybe'))) bad.push('planned run: '+gen('maybe'));
+  if(/run/i.test(gen(false))) bad.push('no run, yet the warm-up mentions one: '+gen(false));
+  if(g.strengthWarmup(L,'lower','heavy','maybe').minutes !== g.strengthWarmup(L,'lower','heavy',false).minutes) bad.push('an unlogged run should not shorten the warm-up time');
   console.log(`\n=== built sessions and their warm-ups (${n}) ===`); if(bad.length){ failures++; [...new Set(bad)].slice(0,10).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
 // 196 any exercise can be swapped in or added: every picker entry gives a readable line with
