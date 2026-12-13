@@ -1194,13 +1194,16 @@ function buildCustomStrength(choice, variant, avail, avoid){
 //    can cut force and power for a while; short dynamic work does not)
 //  - ramp-up sets on the first heavy lift, building to the working weight
 //  - a few easy hops before plyometrics
-// focus 'lower' | 'upper' | 'full'; tier as the session's; afterRun when it follows a run that day.
+// focus 'lower' | 'upper' | 'full'; tier as the session's. afterRun: true when a run is logged
+// that day, 'maybe' when one is planned but not logged yet (defect 205: the warm-up said "your run
+// was the general warm-up" on days with no run, and for workouts built apart from the plan).
 function strengthWarmup(lines, focus, tier, afterRun, avail){
   avail = avail || equipmentSet();
   const parsed = (lines||[]).map(l=>{ const m = String(l).match(SWAP_LINE_RE); return m ? {name: swapBaseName(m[3]), equip: m[4], amount: m[2]} : null; }).filter(Boolean);
   const light = tier==='light';
   const steps = []; let minutes = 0;
-  if(afterRun){ steps.push({k:'General', t:"Your run was the general warm-up. If more than an hour has passed since, add 3–5 min of easy cardio first."}); }
+  if(afterRun===true){ steps.push({k:'General', t:"Your run was the general warm-up. If more than an hour has passed since, add 3–5 min of easy cardio first."}); }
+  else if(afterRun==='maybe'){ steps.push({k:'General', t: `If you have just run, that was your general warm-up. If not, ${light ? '3–5' : '5'} min of easy cardio (bike, rower or a light jog) until you are warm.`}); minutes += light ? 4 : 5; }
   else { steps.push({k:'General', t: light ? '3–5 min of easy cardio (brisk walk, bike or rower) until you feel warm.' : '5 min of easy cardio (bike, rower or a light jog), building gradually until you are warm and breathing a little harder.'}); minutes += light ? 4 : 5; }
   const band = avail.has('miniBand') || avail.has('longBand');
   const legs = ['Leg swings, front to back and side to side, 10 each leg', 'Walking lunges with an overhead reach, 5 each leg', 'Bodyweight squats, 10, slow', 'Glute bridges, 10'];
