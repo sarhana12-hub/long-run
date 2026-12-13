@@ -458,6 +458,15 @@ The read-through is now a standing pre-push step: `npm run readthrough` regenera
 
 200. **No front squat** (owner: "Is there no front squat exercise?"). *Added:* Front squat (barbell in the front rack), among the squat-type lifts. It is offered as a swap for any of them, as a loaded two-leg lift that keeps a main lift heavy, with barbell rest, and in the exercise picker; the plan never picks it on its own. The library entry covers the front rack, a crossed-arm hold for stiff wrists, elbows high, and starting around 80-85% of the back squat. Found while testing: the warm-up named its ramp-up after the planned lift even when the runner had swapped it; it now uses the session as it stands, swaps included. Checked in the browser.
 
+201. **Build your own workout** (owner: a feature independent of the plan, with a search box over all exercises, a running list, suggested sets, reps and weight from past sessions, suggestions for alternative or extra exercises for a well-rounded workout by body area, and a running time estimate). *Feature:* "Build your own workout" opens from the Today card and every strength page.
+- Search: covers every exercise version the runner's equipment allows (105 with the default equipment), by name, equipment or body area ("glutes", "calves", "back", "cable"). Results update while typing without the keyboard closing, and leave out what is already on the list.
+- Running list: tapping a result adds it with suggested sets and reps, using last time's reps when logged. The weight suggestion comes from the runner's history by the same rules as the weight box. Sets and reps can be edited, and exercises removed.
+- Time: a running estimate of the session plus its warm-up (shorter after the day's run).
+- Focus: lower, upper or full body, detected from the exercises and changeable.
+- Review: "Check my workout" lists what is covered, what is missing for that focus (each with exercises to add), doubled-up areas with a one-tap swap toward what is missing, and pressing outweighing pulling.
+- Save: becomes the day's session ("Your workout"), with warm-up, weights, history, ticks and completion; the plan's session is kept to restore, and the draft survives leaving the page.
+Tests cover search, every catalogue entry's line, and the review for lower, upper and full-body workouts. Checked in the browser, light and dark.
+
 ## Rules now checked on every random plan
 
 Text: no placeholders or "undefined", every quality session shows its own pace and the easy

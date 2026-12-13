@@ -1220,9 +1220,9 @@ function exerciseMenu(avail, excludeNames){
   return EXERCISE_CATEGORIES.map(c=>({id:c.id, label:c.label, items: c.slots.map(k=>{ const def = exerciseDef(k); const r = def && resolveExercise(def, avail); return r && !ex.has(r.name) ? {slot:k, name:r.name, equip:r.equip} : null; }).filter(Boolean)})).filter(c=>c.items.length);
 }
 // A line for any exercise with amounts and effort that suit it, on the given number of sets.
-function lineForExercise(slot, sets, avail){
+function lineForExercise(slot, sets, avail, chosen){
   avail = avail || equipmentSet();
-  const def = exerciseDef(slot); const r = def && resolveExercise(def, avail); if(!r) return null;
+  const def = exerciseDef(slot); const r = chosen || (def && resolveExercise(def, avail)); if(!r) return null;
   const v = def.variants.find(x=>x.name===r.name && x.equip===r.equip) || {};
   const ex = {...r, bodyweight: r.bodyweight || /bodyweight/i.test(r.equip)};
   let amt, cue, rest;
@@ -1234,9 +1234,77 @@ function lineForExercise(slot, sets, avail){
   else if(/calf/i.test(ex.name)){ amt = /press|Seated/.test(ex.name) ? 15 : 10; cue = 'slow, 3 seconds down'; rest = 45; }
   else if(ex.bodyweight){ amt = 10; cue = 'slow and controlled'; rest = 45; }
   else if(ex.per){ amt = 10; cue = 'controlled, 2 reps left in the tank'; rest = 60; }
+  // barbell squats, deadlifts, thrusts and presses: the heavy strength range
+  else if(/barbell|bar across|front rack/i.test(ex.equip) && !/curl/i.test(ex.name)){ amt = 5; cue = 'heavy — 2 reps left in the tank'; rest = 150; }
   else { amt = 8; cue = '2 reps left in the tank'; rest = 90; }
   const usedSoFar = _used.length; const line = strengthSetLine(ex, sets, amt, sets>1 ? rest : 0, cue); _used.length = usedSoFar;
   return {line, name: ex.name, how: ex.how || null};
+}
+// ---- Build your own workout (defect 201) ----
+// What each movement does, for search and for checking a workout is well rounded.
+const EXERCISE_ROLES = {
+  backSquat:['quad'], frontSquat:['quad'], legPress:['quad'], gobletSquat:['quad'], wallSit:['quad'], spanishSquat:['quad'], legExtension:['quad'],
+  bulgarianSplitSquat:['single','quad'], stepUps:['single','quad'], walkingLunges:['single','quad'], stepDown:['single','quad'],
+  romanianDeadlift:['hinge'], singleLegRDL:['hinge','single'], hipThrust:['hinge'], gluteBridge:['hinge'], kettlebellSwing:['hinge'], hamstringCurl:['hinge'], cableKickback:['hinge','hip'],
+  bandWalk:['hip'], clamshell:['hip'], sidePlankAbduction:['hip','core'], hipHike:['hip'], standingAbduction:['hip'], sidePlank:['core','hip'],
+  calfRaiseStraight:['calf'], calfRaiseBent:['calf'], pogoHops:['plyo'], boxJumps:['plyo'],
+  plank:['core'], deadBug:['core'], birdDog:['core'], hangingKneeRaise:['core'], suitcaseCarry:['core'], farmerCarry:['core'],
+  pullUps:['pull'], invertedRow:['pull'], singleArmRow:['pull'], straightArmPulldown:['pull'],
+  benchPress:['push'], pushUps:['push'], shoulderPress:['push'], curls:['arms'], triceps:['arms'], lateralRaise:['arms'],
+};
+const ROLE_LABEL = {quad:'a squat-type lift (quads)', single:'single-leg work', hinge:'a hinge or glute lift (hamstrings, glutes)', hip:'side-of-hip work (knee control)', calf:'calves', plyo:'jumps', core:'core', pull:'a pull (back)', push:'a press (chest, shoulders)', arms:'arm work'};
+const ROLE_WORDS = {quad:'quads legs squat thigh knee', single:'single leg unilateral lunge', hinge:'hamstrings glutes hinge posterior butt', hip:'hips glutes hip abductor knee', calf:'calves calf achilles ankle', plyo:'jumps plyometric power', core:'core abs trunk', pull:'back pull lats row', push:'chest shoulders press push', arms:'arms biceps triceps shoulders'};
+const FOCUS_NEEDS = {lower:['quad','hinge','single','hip','calf','core'], upper:['pull','push','core'], full:['quad','hinge','pull','push','core','single']};
+// Every exercise version the equipment allows, for the search box.
+function exerciseCatalog(avail){
+  avail = avail || equipmentSet(); const out = [], seen = new Set();
+  ALL_SLOTS().forEach(slot=>{ const def = exerciseDef(slot); (def.variants||[]).forEach((v,vi)=>{
+    if(!v.needs.every(id=>avail.has(id))) return;
+    const key = v.name+'|'+v.equip; if(seen.has(key)) return; seen.add(key);
+    const roles = EXERCISE_ROLES[slot] || [];
+    out.push({slot, vi, name:v.name, equip:v.equip, roles, words:(v.name+' '+v.equip+' '+roles.map(r=>ROLE_WORDS[r]||'').join(' ')).toLowerCase()});
+  }); });
+  return out;
+}
+// Search: every word must appear in the name, equipment or body area; name matches first.
+function searchExercises(q, avail, limit){
+  const words = String(q||'').toLowerCase().split(/\s+/).filter(Boolean); if(!words.length) return [];
+  return exerciseCatalog(avail).filter(e=>words.every(w=>e.words.includes(w)))
+    .sort((a,b)=>(words.every(w=>b.name.toLowerCase().includes(w)) - words.every(w=>a.name.toLowerCase().includes(w))) || a.name.localeCompare(b.name))
+    .slice(0, limit||12);
+}
+// A line for one version of an exercise; amount (reps or seconds) given or suggested.
+function lineForVariant(slot, vi, sets, amount, avail){
+  const def = exerciseDef(slot); const v = def && def.variants[vi]; if(!v) return null;
+  const r = {name:v.name, equip:v.equip, unit:v.unit||def.unit, per:('per' in v) ? v.per : def.per, how:('how' in v) ? v.how : def.how, id:slot, bodyweight: v.needs.length===0 || /bodyweight/i.test(v.equip)};
+  const base = lineForExercise(slot, sets, new Set([...v.needs]), r);
+  if(!base) return null;
+  if(amount>0 && !isCarry(r)){
+    const m = base.line.match(SWAP_LINE_RE); const unitS = r.unit==='hold' ? 's' : '';
+    const suf = (m[2].match(/(\/(?:leg|arm))$/)||[])[1] || '';
+    return {...base, line: base.line.replace(/^(\d+)×\S+/, `${sets}×${Math.round(amount)}${unitS}${suf}`)};
+  }
+  return base;
+}
+// Is the workout well rounded for its focus? Returns what is covered, what is missing (with
+// exercises to add), and doubled-up areas (with a swap toward what is missing).
+function workoutReview(items, focus, avail){
+  avail = avail || equipmentSet();
+  const roleCount = {}; items.forEach(it=>(EXERCISE_ROLES[it.slot]||[]).forEach(r=>{ roleCount[r] = (roleCount[r]||0)+1; }));
+  const lowerN = ['quad','single','hinge','hip','calf','plyo'].reduce((a,r)=>a+(roleCount[r]||0),0);
+  const upperN = ['pull','push','arms'].reduce((a,r)=>a+(roleCount[r]||0),0);
+  const detected = !items.length ? null : upperN===0 ? 'lower' : lowerN===0 ? 'upper' : 'full';
+  focus = focus || detected || 'full';
+  const have = new Set(items.map(it=>it.name));
+  const cat = exerciseCatalog(avail);
+  const optionsFor = role => { const seenSlot = new Set(); return cat.filter(e=>e.roles[0]===role && !have.has(e.name) && !seenSlot.has(e.slot) && seenSlot.add(e.slot)).slice(0,3); };
+  const needs = FOCUS_NEEDS[focus];
+  const missing = needs.filter(r=>!roleCount[r]).map(r=>({role:r, label:ROLE_LABEL[r], options:optionsFor(r)})).filter(x=>x.options.length);
+  const doubled = Object.keys(roleCount).filter(r=>roleCount[r]>=2 && ['calf','arms','plyo','core'].includes(r) && missing.length)
+    .map(r=>({role:r, label:ROLE_LABEL[r], count:roleCount[r], swapTo:missing[0]}));
+  const notes = [];
+  if((roleCount.push||0) > (roleCount.pull||0)+1) notes.push('More pressing than pulling: runners usually want at least as much pulling, for posture.');
+  return {focus, detected, covered: needs.filter(r=>roleCount[r]), missing, doubled, notes};
 }
 // The exercises on the last day of a week, for the next week's first session to avoid.
 function strengthNamesBefore(prevWeek){
@@ -2662,7 +2730,7 @@ return {
   QUALITY_TYPES, WARMUP_ELIGIBLE_TYPES, STRIDES_ELIGIBLE_TYPES, STRIDES_REPS, STRIDES_EXTRA_KM, HILL_STRIDES_EXTRA_KM, QUALITY_WARMUP_KM, QUALITY_COOLDOWN_KM,
   TYPE_LABELS, isLegDemandingDay, isKeySessionDay, structuredEffort, buildWorkoutMeta,
   STRENGTH_EXERCISES, OPTIONAL_EXTRAS, strengthSwapOptions, SWAP_FAMILIES, EQUIPMENT, DEFAULT_EQUIPMENT, equipmentSet, resolveExercise, STRENGTH_TIME_MIN, lowerStrengthTierForPhase, buildLowerStrengthWorkout, buildUpperStrengthWorkout,
-  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes,
+  placeStrengthDays, recomputeStrengthFocus, refreshStrengthWorkouts, strengthNamesBefore, rebuildLoggedSession, strengthSlotRole, buildCustomStrength, strengthWarmup, extraSwapFamily, exerciseMenu, lineForExercise, EXERCISE_CATEGORIES, strengthMinutes, exerciseCatalog, searchExercises, lineForVariant, workoutReview, EXERCISE_ROLES,
   qualityDowsFor, deriveScheduleFromLongDow, evenlySpacedPositions, scheduleWarnings,
   raceClass, taperDaysFor, taperVolumeFactor, taperLongFactor, targetPeakWeeklyKm, peakLongTargetKm, longFracCap, longTimeCapMin,
   qualityMinutes, floorMinutesFor, sizeQuality, buildWeekDays, generatePlan,
