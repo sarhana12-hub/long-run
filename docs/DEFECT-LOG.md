@@ -467,6 +467,8 @@ The read-through is now a standing pre-push step: `npm run readthrough` regenera
 - Save: becomes the day's session ("Your workout"), with warm-up, weights, history, ticks and completion; the plan's session is kept to restore, and the draft survives leaving the page.
 Tests cover search, every catalogue entry's line, and the review for lower, upper and full-body workouts. Checked in the browser, light and dark.
 
+203. **Too few jump exercises** (owner: "How many jump exercises do we even have?"). There were two movements: pogo hops, and box jumps (hurdle hops or squat jumps, depending on equipment); with the owner's equipment only pogo hops and squat jumps ever appeared. Jump rope was an equipment option that no exercise used. *Added:* single-leg pogo hops (10 per leg), skater hops (6 each side), bounding (10), broad jumps (5), A-skips (10 per leg) and jump rope (45 s, with a rope), each with a full library entry, their own amount and cue, a place in the Jumps category of the pickers and in search, and as swaps for any jump. The plan's sessions now rotate pogo hops, single-leg pogo hops, box or squat jumps and skater hops week to week. Found while testing: "Single-leg pogo hops" did not match the jump check, which looked for "Pogo hops" with a capital P, so a full-body session built around it lost its main leg lift. The check now ignores case, which also gives it the warm-up's practice jumps. Engine version 40.
+
 ## Rules now checked on every random plan
 
 Text: no placeholders or "undefined", every quality session shows its own pace and the easy

@@ -271,7 +271,7 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   const rn = (r.strengthExercises||[]).join(' | ');
   if(!(r.strength && r.strengthFocus==='upper' && /Dumbbell bench press/.test(rn) && /Single-arm dumbbell row/.test(rn) && r.strengthRestored)) bad.push('session not rebuilt from logged weights: '+rn);
   const rl = g.rebuildLoggedSession({date:'2026-10-16', dow:5, type:'rest', km:0, daysToRace:60}, ['Back squat'], 'build', 6, {});
-  const main = (rl.strengthExercises||[]).find(l=>/^\d+×5 /.test(l)) || '';
+  const main = (rl.strengthExercises||[]).find(l=>/^\d+×5 .* — heavy/.test(l)) || ''; // the heavy lift, not a 5-rep jump
   if(rl.strengthFocus!=='lower' || !/Back squat/.test(main)) bad.push('a logged back squat is not the main lift of the rebuilt session: '+rl.strengthExercises.join(' | '));
   console.log('\n=== history kept through rebuilds and refreshes ==='); if(bad.length){ failures++; bad.forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
@@ -390,6 +390,11 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   if(upper.focus!=='upper' || !upper.missing.some(m=>m.role==='pull') || !upper.notes.length) bad.push('upper review should ask for a pull and note push>pull');
   const full = g.workoutReview([pick('Back squat'), pick('Romanian deadlift'), pick('Pull-ups'), pick('Dumbbell bench press'), pick('Plank'), pick('Bulgarian split squat')], null, av);
   if(full.focus!=='full' || full.missing.length) bad.push('a rounded full-body workout still shows gaps: '+full.missing.map(m=>m.role).join(','));
+  // 203 running-specific jumps: in the jumps category and search, swappable, and the plan rotates single-leg pogos and skater hops in
+  for(const nm of ['Single-leg pogo hops','Skater hops','Bounding','Broad jumps','A-skips']) if(!find('jumps').includes(nm)) bad.push(nm+' not found under jumps');
+  if(!g.searchExercises('rope', g.equipmentSet([...g.DEFAULT_EQUIPMENT,'jumpRope']), 5).some(e=>e.name==='Jump rope')) bad.push('jump rope not found with a rope');
+  const firstLines = [0,1,2,3].map(w=>g.buildLowerStrengthWorkout('heavy', w, 1, g.equipmentSet(), null)[0]);
+  if(!firstLines.some(l=>/Single-leg pogo hops/.test(l)) || !firstLines.some(l=>/Skater hops/.test(l))) bad.push('plan jumps do not rotate in single-leg pogos and skater hops: '+firstLines.map(l=>l.slice(0,25)).join(' | '));
   console.log(`\n=== build your own workout (${n} exercises) ===`); if(bad.length){ failures++; bad.slice(0,8).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
 // 161 treadmill days show a rough mile equivalent beside every metre distance (miles only)
