@@ -370,6 +370,28 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   if(excl.some(c=>c.items.some(i=>i.name==='Clamshells' || i.name==='Back squat'))) bad.push('picker offers an exercise the session already has');
   console.log(`\n=== any exercise swapped in or added (${n} lines) ===`); if(bad.length){ failures++; [...new Set(bad)].slice(0,8).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
+// 201 build your own workout: search finds by name, equipment and body area; every catalogue
+// entry builds a readable line with the sets and amount asked; the review sees what is missing
+{
+  const RE = /^(\d+)×(\S+) (.+?) \(([^)]*)\) — (.*?)\.?(?: Rest (.+?) between sets\.)?$/;
+  const av = g.equipmentSet(), bad = [];
+  const find = q => g.searchExercises(q, av, 30).map(e=>e.name);
+  if(!find('front squat').includes('Front squat')) bad.push('search "front squat"');
+  if(!find('glutes').includes('Barbell hip thrust') || !find('glutes').includes('Romanian deadlift')) bad.push('search "glutes" misses hip thrust or RDL: '+find('glutes').join(', '));
+  if(!find('calves').some(n=>/calf/i.test(n))) bad.push('search "calves"');
+  if(!find('cable').every(n=>true) || !find('cable').includes('Cable kickback')) bad.push('search "cable"');
+  if(find('zzz').length) bad.push('nonsense search finds something');
+  let n = 0;
+  g.exerciseCatalog(av).forEach(e=>{ n++; const r = g.lineForVariant(e.slot, e.vi, 4, 7, av); if(!r || !RE.test(r.line) || /undefined|NaN/.test(r.line)) bad.push('bad line for '+e.name+' ('+e.equip+'): '+(r && r.line)); else if(!/^4×/.test(r.line)) bad.push('sets not kept: '+r.line); else if(!/carry/i.test(e.name) && !/^4×7/.test(r.line)) bad.push('amount not kept: '+r.line); });
+  const cat = g.exerciseCatalog(av), pick = nm => cat.find(e=>e.name===nm);
+  const lower = g.workoutReview([pick('Back squat'), pick('Standing single-leg calf raise')], null, av);
+  if(lower.focus!=='lower' || !lower.missing.some(m=>m.role==='hinge') || !lower.missing.some(m=>m.role==='hip')) bad.push('lower review: '+JSON.stringify({f:lower.focus, m:lower.missing.map(m=>m.role)}));
+  const upper = g.workoutReview([pick('Dumbbell bench press'), pick('Push-ups')], null, av);
+  if(upper.focus!=='upper' || !upper.missing.some(m=>m.role==='pull') || !upper.notes.length) bad.push('upper review should ask for a pull and note push>pull');
+  const full = g.workoutReview([pick('Back squat'), pick('Romanian deadlift'), pick('Pull-ups'), pick('Dumbbell bench press'), pick('Plank'), pick('Bulgarian split squat')], null, av);
+  if(full.focus!=='full' || full.missing.length) bad.push('a rounded full-body workout still shows gaps: '+full.missing.map(m=>m.role).join(','));
+  console.log(`\n=== build your own workout (${n} exercises) ===`); if(bad.length){ failures++; bad.slice(0,8).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
+}
 // 161 treadmill days show a rough mile equivalent beside every metre distance (miles only)
 {
   const { loadPageRenderers } = require('./render-helpers.js'); const ui = loadPageRenderers();
