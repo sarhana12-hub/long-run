@@ -402,6 +402,16 @@ check('10k, 20 mpw, 5 runs: build weeks keep their session', {race:'10k', mpw:20
   if(!g.searchExercises('rope', g.equipmentSet([...g.DEFAULT_EQUIPMENT,'jumpRope']), 5).some(e=>e.name==='Jump rope')) bad.push('jump rope not found with a rope');
   const firstLines = [0,1,2,3].map(w=>g.buildLowerStrengthWorkout('heavy', w, 1, g.equipmentSet(), null)[0]);
   if(!firstLines.some(l=>/Single-leg pogo hops/.test(l)) || !firstLines.some(l=>/Skater hops/.test(l))) bad.push('plan jumps do not rotate in single-leg pogos and skater hops: '+firstLines.map(l=>l.slice(0,25)).join(' | '));
+  // 204 jumps are an optional suggestion for lower and full body, never "missing"; more than two of a kind is flagged with the one to drop
+  const rl = g.workoutReview(['Back squat','Romanian deadlift','Bulgarian split squat','Clamshells','Standing single-leg calf raise','Plank'].map(pick), null, av);
+  if(rl.missing.length || rl.tooMuch.length || !rl.optional.some(o=>o.role==='plyo')) bad.push('a rounded lower workout: jumps should be optional only: '+JSON.stringify({m:rl.missing.map(x=>x.role), t:rl.tooMuch.length, o:rl.optional.map(x=>x.role)}));
+  const ru = g.workoutReview(['Pull-ups','Dumbbell bench press','Plank'].map(pick), null, av);
+  if(ru.optional.length) bad.push('jumps suggested for an upper-body workout');
+  const crowd = ['Back squat','Front squat','Leg press','Standing single-leg calf raise','Calf press on the leg press','Seated calf raise','Pogo hops','Skater hops','Broad jumps'];
+  const rc = g.workoutReview(crowd.map(pick), null, av);
+  const what = rc.tooMuch.map(t=>t.what+':'+crowd[t.index]).sort().join('|');
+  if(what!==['calf exercises:Seated calf raise','heavy two-leg lifts:Leg press','jumps:Broad jumps'].sort().join('|')) bad.push('too-much flags: '+what);
+  if(g.workoutReview(['Back squat','Front squat'].map(pick), null, av).tooMuch.length) bad.push('two of a kind flagged');
   console.log(`\n=== build your own workout (${n} exercises) ===`); if(bad.length){ failures++; bad.slice(0,8).forEach(b=>console.log('  FAIL: '+b)); } else console.log('  ok');
 }
 // 161 treadmill days show a rough mile equivalent beside every metre distance (miles only)
