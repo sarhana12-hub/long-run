@@ -1327,7 +1327,25 @@ function workoutReview(items, focus, avail){
     .map(r=>({role:r, label:ROLE_LABEL[r], count:roleCount[r], swapTo:missing[0]}));
   const notes = [];
   if((roleCount.push||0) > (roleCount.pull||0)+1) notes.push('More pressing than pulling: runners usually want at least as much pulling, for posture.');
-  return {focus, detected, covered: needs.filter(r=>roleCount[r]), missing, doubled, notes};
+  // Optional (defect 204): worth suggesting, but a workout without it is still well rounded.
+  // Jumps: valuable for runners, but not for everyone (an irritated knee, for one).
+  const optional = (focus==='lower' || focus==='full') && !roleCount.plyo ? [{role:'plyo', label:'a jump, for the spring runners use on every stride', options: optionsFor('plyo')}].filter(x=>x.options.length) : [];
+  // Too much of one kind (defect 204): past two of a kind, more adds fatigue faster than benefit.
+  // Each names the last one of that kind, to drop or swap.
+  const tooMuch = [];
+  const lastOf = test => { for(let k=items.length-1; k>=0; k--) if(test(items[k])) return k; return -1; };
+  const cnt = test => items.filter(test).length;
+  const groups = [
+    {test: it=>orderGroup(it)===2, what:'heavy two-leg lifts', why:'a third adds fatigue more than strength'},
+    {test: it=>(EXERCISE_ROLES[it.slot]||[])[0]==='hinge', what:'hinge or glute lifts', why:'the hamstrings and lower back tire quickly'},
+    {test: it=>(EXERCISE_ROLES[it.slot]||[]).includes('single') && orderGroup(it)!==2, what:'single-leg exercises', why:'they tire the same muscles each time'},
+    {test: it=>(EXERCISE_ROLES[it.slot]||[])[0]==='plyo', what:'jumps', why:'power work suffers once you are tired, so one or two is enough'},
+    {test: it=>(EXERCISE_ROLES[it.slot]||[])[0]==='calf', what:'calf exercises', why:'two cover them'},
+    {test: it=>(EXERCISE_ROLES[it.slot]||[])[0]==='arms', what:'arm exercises', why:'two cover them'},
+    {test: it=>(EXERCISE_ROLES[it.slot]||[])[0]==='core', what:'core exercises', why:'two cover them'},
+  ];
+  groups.forEach(gp=>{ const n = cnt(gp.test); if(n>2) tooMuch.push({count:n, what:gp.what, why:gp.why, index:lastOf(gp.test)}); });
+  return {focus, detected, covered: needs.filter(r=>roleCount[r]), missing, doubled, notes, optional, tooMuch};
 }
 // The order to do a workout in (defect 202). What comes first is done freshest, so: jumps, then
 // heavy two-leg lifts, single-leg lifts, the other main lifts (in a full-body workout lower and

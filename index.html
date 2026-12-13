@@ -408,6 +408,9 @@ a.link-btn{color:var(--ink-soft); font-size:13.5px; text-decoration:underline; t
 .own-row-sets label{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted);}
 .own-row-sets .input{width:64px; padding:6px 8px;}
 .own-review{padding:12px 14px; margin-top:12px;}
+.own-warn{margin:8px 0 0; padding:8px 0 0; border-top:1px solid var(--line-soft);}
+.own-warn .hint{color:var(--z-tempo);}
+.own-opt{margin-top:8px;}
 .own-row-btns{display:flex; gap:2px; flex:none;}
 .own-mv{padding:4px 9px; font-weight:700;}
 .own-mv:disabled{opacity:.3;}
@@ -3092,14 +3095,18 @@ function renderOwnWorkout(){
       ${sug ? `<div class="hint" style="margin:4px 0 0;">${esc(sug)}</div>` : ''}
     </div>`;
   }).join('');
+  const tooLong = mins > 75;
   const reviewHtml = !own.reviewed || !own.items.length ? '' : `<div class="card own-review">
       <div class="lbl" style="font-weight:700; margin-bottom:6px;">Is it well rounded?</div>
       ${review.covered.length ? `<div class="hint" style="margin:0 0 6px;">Covered: ${review.covered.map(r=>ROLE_SHORT[r]).join(', ')}.</div>` : ''}
-      ${!review.missing.length && !review.doubled.length && !review.notes.length ? `<div class="hint" style="margin:0; color:var(--done);">${ICONS.check} Looks well rounded for a ${focus==='full' ? 'full-body' : focus==='upper' ? 'upper-body' : 'lower-body'} workout.</div>` : ''}
+      ${!review.missing.length && !review.doubled.length && !review.notes.length && !review.tooMuch.length && !tooLong ? `<div class="hint" style="margin:0; color:var(--done);">${ICONS.check} Looks well rounded for a ${focus==='full' ? 'full-body' : focus==='upper' ? 'upper-body' : 'lower-body'} workout.</div>` : ''}
+      ${review.tooMuch.map(t=>`<div class="own-warn"><div class="hint" style="margin:0 0 4px;">${t.count} ${esc(t.what)}: ${esc(t.why)}.</div><button class="btn btn-sm" data-act="own-remove" data-i="${t.index}">Drop ${esc(own.items[t.index].name)}</button></div>`).join('')}
+      ${tooLong ? `<div class="hint own-warn" style="margin:8px 0 0;">About ${mins} minutes plus the warm-up: quality drops late in a long session. Consider trimming to around 60–75.</div>` : ''}
       ${review.missing.map(m=>`<div class="own-miss"><div class="sx-swap-group">Missing ${esc(m.label)}. Add one?</div>${m.options.map(o=>`<button class="sx-swap-opt" data-act="own-add" data-slot="${o.slot}" data-vi="${o.vi}"><span><span class="sx-name">${esc(o.name)}</span><span class="sx-cue">${esc(o.equip)}</span></span><span class="own-plus">+</span></button>`).join('')}</div>`).join('')}
       ${review.doubled.map(d=>{ const idx = own.items.map((it,k)=>(EXERCISE_ROLES[it.slot]||[]).includes(d.role) ? k : -1).filter(k=>k>=0).pop(); const o = d.swapTo.options[0];
         return `<div class="hint" style="margin:8px 0 4px;">${d.count} exercises for ${esc(d.label)}. Swap the last one for ${esc(o.name)}, to cover ${esc(d.swapTo.label)}?</div><button class="btn btn-sm" data-act="own-swap" data-i="${idx}" data-slot="${o.slot}" data-vi="${o.vi}">Swap ${esc(own.items[idx].name)} for ${esc(o.name)}</button>`; }).join('')}
       ${review.notes.map(n=>`<div class="hint" style="margin:8px 0 0;">${esc(n)}</div>`).join('')}
+      ${review.optional.map(o=>`<div class="own-opt"><div class="sx-swap-group">Optional: ${esc(o.label)}. It doesn't count against the workout; skip it if your knees are sore.</div>${o.options.map(x=>`<button class="sx-swap-opt" data-act="own-add" data-slot="${x.slot}" data-vi="${x.vi}"><span><span class="sx-name">${esc(x.name)}</span><span class="sx-cue">${esc(x.equip)}</span></span><span class="own-plus">+</span></button>`).join('')}</div>`).join('')}
     </div>`;
   const found = plannedWorkoutForDate(date);
   return pageShell('Build your own workout', `${niceDateFull(parseDate(date))} · not tied to your plan`, `
